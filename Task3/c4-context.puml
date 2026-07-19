@@ -1,0 +1,39 @@
+@startuml c4-context-deposit-mvp
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Диаграмма контекста (C4 L1) — MVP открытия депозита, банк «Стандарт»
+
+Person(newClient, "Новый клиент", "Физлицо без счёта в банке")
+Person(client, "Действующий клиент", "Физлицо со счётом в банке")
+Person(ccManager, "Менеджер кол-центра", "Обрабатывает заявки с сайта, консультирует по ставкам")
+Person(boDeposit, "Менеджер бэк-офиса депозитов", "Открывает депозит в АБС (MVP), ведёт ставки")
+Person(boCredit, "Менеджер бэк-офиса кредитов", "Анализирует кредитный риск, данные для ставок")
+
+System(depositPlatform, "Депозитная платформа (MVP)", "Новые сервисы: приём заявок, единый сервис ставок, СМС, событийная шина, консоль бэк-офиса")
+
+System(internetBank, "Интернет-банк", "ASP.NET MVC / .NET 4.5, MS SQL. Платежи и счета; встраивает витрину и форму депозита")
+System(site, "Сайт", "PHP + React. Маркетинг и форма заявки на депозит")
+System(callCenter, "Система кол-центра", "React + Java Spring Boot + PostgreSQL. CRM кол-центра")
+System(abs, "АБС", "Delphi + Oracle + PL/SQL. Ядро: учёт, депозиты, кредитный риск, договоры")
+
+System_Ext(smsGw, "СМС-шлюз / телеком-оператор", "Доставка СМС клиенту")
+
+Rel(newClient, site, "Смотрит ставки, подаёт заявку (ФИО + телефон)", "HTTPS")
+Rel(client, internetBank, "Смотрит персональные ставки, подаёт заявку", "HTTPS")
+
+Rel(site, depositPlatform, "Витрина ставок, регистрация заявки", "HTTPS/API")
+Rel(internetBank, depositPlatform, "Витрина ставок, заявка, СМС-подтверждение", "HTTPS/API")
+Rel(callCenter, depositPlatform, "Читает актуальные ставки", "API")
+Rel(depositPlatform, callCenter, "Передаёт заявки с сайта", "событие/API")
+
+Rel(ccManager, callCenter, "Обрабатывает заявки, консультирует")
+Rel(depositPlatform, smsGw, "Коды подтверждения и уведомления", "API")
+Rel(smsGw, client, "СМС", "SMS")
+
+Rel(boDeposit, depositPlatform, "Видит заявки, ведёт ставки (консоль)", "HTTPS")
+Rel(boDeposit, abs, "Вручную открывает депозит — MVP-мост (нет прямой авто-связи платформа→АБС)", "Delphi-клиент")
+Rel(boCredit, depositPlatform, "Ведёт данные для ставок (раздельный доступ)", "HTTPS")
+Rel(boCredit, abs, "Анализирует кредитный риск", "Delphi-клиент")
+
+SHOW_LEGEND()
+@enduml
