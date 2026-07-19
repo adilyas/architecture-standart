@@ -1,24 +1,24 @@
-@startuml c4-container-deposit-mvp
+@startuml c4-container
 !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
 
-title Диаграмма контейнеров (C4 L2) — MVP открытия депозита, банк «Стандарт»
+title Диаграмма контейнеров - MVP открытия депозита, банк «Стандарт»
 
-Person(newClient, "Новый клиент", "Физлицо без счёта")
-Person(client, "Действующий клиент", "Физлицо со счётом")
-Person(ccManager, "Менеджер кол-центра", "Обрабатывает заявки с сайта")
-Person(boDeposit, "Менеджер бэк-офиса депозитов", "Открывает депозит в АБС, ведёт ставки")
-Person(boCredit, "Менеджер бэк-офиса кредитов", "Кредитный риск, данные для ставок")
+Person(newClient, "Новый клиент", "Человек без счёта в банке")
+Person(client, "Действующий клиент", "Человек со счётом в банке")
+Person(ccManager, "Менеджер кол-центра", "Обрабатывает заявки с сайта, консультирует по ставкам")
+Person(staffDeposit, "Менеджер бэк-офиса депозитов", "Открывает депозит в АБС, ведёт ставки")
+Person(staffCredit, "Менеджер бэк-офиса кредитов", "Анализирует кредитный риск, дает данные для вычисления ставок")
 
 System_Boundary(platform, "Депозитная платформа (MVP)") {
   Container(spa, "Deposit SPA", "React", "Витрина ставок и форма заявки; встраивается в сайт и интернет-банк")
-  Container(bff, "BFF / API Gateway", "Java Spring Boot", "Единый вход клиентского фронта, TLS-терминация, маршрутизация")
+  Container(bff, "API Gateway", "Java Spring Boot", "Единый вход клиентского фронта, TLS-терминация, маршрутизация")
   Container(appSvc, "Deposit Application Service", "Java Spring Boot", "Приём и хранение заявок, статусы, публикация событий")
-  ContainerDb(appDb, "БД заявок", "Oracle", "Заявки и их статусы (отдельный экземпляр, не БД АБС)")
-  Container(ratesSvc, "Rates Service", "Java Spring Boot", "Единый источник ставок из индексированной БД (мс-чтение); раздельный доступ депозиты/кредиты")
-  ContainerDb(ratesDb, "БД ставок", "Oracle", "Ставки и история (отдельный экземпляр, не БД АБС)")
+  ContainerDb(appDb, "БД заявок", "Oracle", "Заявки и их статусы")
+  Container(ratesSvc, "Rates Service", "Java Spring Boot", "Единый источник ставок из индексированной БД; раздельный доступ для отделов депозитов и кредитов")
+  ContainerDb(ratesDb, "БД ставок", "Oracle", "Ставки и история")
   Container(smsSvc, "SMS Service", "Java Spring Boot", "Коды подтверждения (синхронно) и уведомления (по событиям)")
   ContainerQueue(kafka, "Kafka", "Event bus", "Доменные события: application.submitted, rate.confirmed, deposit.opened")
-  Container(boConsole, "Back-office Console", "React", "Заявки и ведение ставок для бэк-офиса")
+  Container(pConsole, "Back-office Console", "React", "Заявки и ведение ставок для бэк-офиса")
 }
 
 System_Boundary(ib, "Интернет-банк") {
@@ -27,7 +27,7 @@ System_Boundary(ib, "Интернет-банк") {
 }
 
 System_Boundary(absb, "АБС") {
-  Container(absCore, "Ядро АБС", "Delphi-клиент + PL/SQL", "Учёт, открытие депозитов, договоры, раздел кредитного риска (раздельный доступ)")
+  Container(absCore, "Ядро АБС", "Delphi-клиент + PL/SQL", "Учёт, открытие депозитов, договоры, раздел кредитного риска")
   ContainerDb(absDb, "БД АБС", "Oracle", "Счета, депозиты, кредитный риск, договоры")
 }
 
@@ -62,14 +62,14 @@ Rel(callCenter, ratesSvc, "Читает актуальные ставки", "RES
 Rel(ccManager, callCenter, "Обрабатывает заявки, консультирует", "")
 
 ' --- Бэк-офис ---
-Rel(boDeposit, boConsole, "Заявки, ведение ставок депозитов", "HTTPS")
-Rel(boCredit, boConsole, "Данные для ставок (раздельный доступ)", "HTTPS")
-Rel(boConsole, appSvc, "Список и статусы заявок", "REST")
-Rel(boConsole, ratesSvc, "Ведение ставок", "REST")
+Rel(staffDeposit, pConsole, "Заявки, ведение ставок депозитов", "HTTPS")
+Rel(staffCredit, pConsole, "Дает данные для вычисления ставок", "HTTPS")
+Rel(pConsole, appSvc, "Список и статусы заявок", "REST")
+Rel(pConsole, ratesSvc, "Ведение ставок", "REST")
 
-' --- MVP-мост в АБС (человек) ---
-Rel(boDeposit, absCore, "Вручную открывает депозит (MVP-мост)", "Delphi")
-Rel(boCredit, absCore, "Анализирует кредитный риск (раздел АБС)", "Delphi")
+' --- Мост в АБС (человек) ---
+Rel(staffDeposit, absCore, "Вручную открывает депозит", "Delphi")
+Rel(staffCredit, absCore, "Анализирует кредитный риск", "Delphi")
 Rel(absCore, absDb, "Чтение/запись", "SQL*Net")
 Rel(ibMono, ibDb, "Чтение/запись", "ADO.NET")
 
