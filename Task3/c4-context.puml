@@ -5,7 +5,7 @@ title Диаграмма контекста - MVP открытия депози�
 
 Person(newClient, "Новый клиент", "Человек без счёта в банке")
 Person(client, "Действующий клиент", "Человек со счётом в банке")
-Person(ccManager, "Менеджер кол-центра", "Обрабатывает заявки с сайта, консультирует по ставкам")
+Person(ccManager, "Менеджер кол-центра", "Обрабатывает заявки с сайта")
 Person(staffDeposit, "Менеджер бэк-офиса депозитов", "Открывает депозит в АБС, ведёт ставки")
 Person(staffCredit, "Менеджер бэк-офиса кредитов", "Анализирует кредитный риск, дает данные для вычисления ставок")
 
@@ -23,10 +23,9 @@ Rel(client, internetBank, "Смотрит персональные ставки,
 
 Rel(site, depositPlatform, "Витрина ставок, регистрация заявки", "HTTPS/API")
 Rel(internetBank, depositPlatform, "Витрина ставок, заявка, СМС-подтверждение", "HTTPS/API")
-Rel(callCenter, depositPlatform, "Читает актуальные ставки", "API")
 Rel(depositPlatform, callCenter, "Передаёт заявки с сайта", "событие/API")
 
-Rel(ccManager, callCenter, "Обрабатывает заявки, консультирует")
+Rel(ccManager, callCenter, "Обрабатывает заявки с сайта")
 Rel(depositPlatform, smsGw, "Коды подтверждения и уведомления", "API")
 Rel(smsGw, client, "СМС", "SMS")
 

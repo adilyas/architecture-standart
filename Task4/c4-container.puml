@@ -1,0 +1,62 @@
+@startuml c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Диаграмма контейнеров - доступ кол-центров к актуальным ставкам, банк «Стандарт»
+
+Person(client, "Действующий клиент", "Человек со счетом в банке")
+Person(ccManager, "Оператор кол-центра", "Обрабатывает заявки с сайта, консультирует по ставкам")
+Person(partnerOp, "Оператор партнерского кол-центра", "Консультирует по ставкам на пике нагрузки")
+Person(staffDeposit, "Менеджер бэк-офиса депозитов", "Открывает депозит в АБС, ведет ставки")
+Person(staffCredit, "Менеджер бэк-офиса кредитов", "Анализирует кредитный риск, дает данные для вычисления ставок")
+
+System_Boundary(platform, "Депозитная платформа (MVP)") {
+  Container(spa, "Deposit SPA", "React", "Витрина ставок и форма заявки; встраивается в сайт и интернет-банк")
+  Container(bff, "API Gateway", "Java Spring Boot", "Единый вход клиентского фронта, TLS-терминация, маршрутизация")
+  Container(appSvc, "Deposit Application Service", "Java Spring Boot", "Прием и хранение заявок, статусы, публикация событий")
+  ContainerDb(appDb, "БД заявок", "Oracle", "Заявки и их статусы")
+  Container(ratesSvc, "Rates Service", "Java Spring Boot", "Единый источник ставок из индексированной БД; раздельный доступ для отделов депозитов и кредитов")
+  ContainerDb(ratesDb, "БД ставок", "Oracle", "Ставки и история")
+  Container(rateExport, "Rate Exporter Service", "Java Spring Boot", "Формирует файл актуальных депозитных ставок и публикует его на SFTP-сервер")
+  Container(sftp, "SFTP-сервер", "SFTP", "Файлы со ставками для внешних потребителей; хостинг банка")
+  Container(smsSvc, "SMS Service", "Java Spring Boot", "Коды подтверждения (синхронно) и уведомления (по событиям)")
+  ContainerQueue(kafka, "Kafka", "Event bus", "Доменные события: application.submitted, rate.confirmed, deposit.opened")
+  Container(pConsole, "Back-office Console", "React", "Заявки и ведение ставок для бэк-офиса")
+}
+
+System_Boundary(absb, "АБС") {
+  Container(absCore, "Ядро АБС", "Delphi-клиент + PL/SQL", "Учет, открытие депозитов, договоры, раздел кредитного риска")
+  ContainerDb(absDb, "БД АБС", "Oracle", "Счета, депозиты, кредитный риск, договоры")
+}
+
+System(site, "Сайт", "PHP + React. Встраивает форму заявки")
+System(callCenter, "Система кол-центра", "React + Java Spring Boot + PostgreSQL")
+System_Ext(partnerCC, "Система партнерского кол-центра", "Внешняя, только файлы (SFTP)")
+
+' --- Клиентские каналы и заявки (из MVP) ---
+Rel(client, spa, "Депозиты: смотрит ставки, подает заявку", "HTTPS")
+Rel(site, spa, "Встраивает форму заявки", "")
+Rel(spa, bff, "API депозитов", "HTTPS/JSON")
+Rel(bff, ratesSvc, "Витрина и персональные ставки", "REST")
+Rel(bff, appSvc, "Создание и статус заявки", "REST")
+Rel(callCenter, kafka, "Подписан на заявки с сайта", "")
+Rel(ccManager, callCenter, "Обрабатывает заявки с сайта", "")
+
+' --- Данные и ведение ставок ---
+Rel(appSvc, appDb, "Чтение/запись", "JDBC")
+Rel(ratesSvc, ratesDb, "Чтение/запись", "JDBC")
+Rel(staffDeposit, pConsole, "Заявки, ведение ставок депозитов", "HTTPS")
+Rel(staffCredit, pConsole, "Дает данные для вычисления ставок", "HTTPS")
+Rel(pConsole, ratesSvc, "Ведение ставок", "REST")
+Rel(staffDeposit, absCore, "Вручную открывает депозит", "Delphi")
+Rel(staffCredit, absCore, "Анализирует кредитный риск", "Delphi")
+Rel(absCore, absDb, "Чтение/запись", "SQL*Net")
+
+' === Новое: раздача актуальных ставок в кол-центры ===
+Rel(callCenter, ratesSvc, "Читает актуальные ставки", "REST")
+Rel(rateExport, ratesSvc, "Читает актуальные ставки", "REST")
+Rel(rateExport, sftp, "Публикует файл со ставками", "")
+Rel(partnerCC, sftp, "Забирает файл со ставками", "SFTP")
+Rel(partnerOp, partnerCC, "Консультирует по ставкам", "")
+
+SHOW_LEGEND()
+@enduml
