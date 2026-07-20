@@ -1,0 +1,76 @@
+@startuml c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Диаграмма контейнеров - MVP открытия депозита, банк «Стандарт»
+
+Person(newClient, "Новый клиент", "Человек без счёта в банке")
+Person(client, "Действующий клиент", "Человек со счётом в банке")
+Person(ccManager, "Менеджер кол-центра", "Обрабатывает заявки с сайта")
+Person(staffDeposit, "Менеджер бэк-офиса депозитов", "Открывает депозит в АБС, ведёт ставки")
+Person(staffCredit, "Менеджер бэк-офиса кредитов", "Анализирует кредитный риск, дает данные для вычисления ставок")
+
+System_Boundary(platform, "Депозитная платформа (MVP)") {
+  Container(spa, "Deposit SPA", "React", "Витрина ставок и форма заявки; встраивается в сайт и интернет-банк")
+  Container(bff, "API Gateway", "Java Spring Boot", "Единый вход клиентского фронта, TLS-терминация, маршрутизация")
+  Container(appSvc, "Deposit Application Service", "Java Spring Boot", "Приём и хранение заявок, статусы, публикация событий")
+  ContainerDb(appDb, "БД заявок", "Oracle", "Заявки и их статусы")
+  Container(ratesSvc, "Rates Service", "Java Spring Boot", "Единый источник ставок из индексированной БД; раздельный доступ для отделов депозитов и кредитов")
+  ContainerDb(ratesDb, "БД ставок", "Oracle", "Ставки и история")
+  Container(smsSvc, "SMS Service", "Java Spring Boot", "Коды подтверждения (синхронно) и уведомления (по событиям)")
+  ContainerQueue(kafka, "Kafka", "Event bus", "Доменные события: application.submitted, rate.confirmed, deposit.opened")
+  Container(pConsole, "Back-office Console", "React", "Заявки и ведение ставок для бэк-офиса")
+}
+
+System_Boundary(ib, "Интернет-банк") {
+  Container(ibMono, "ИБ-монолит", "ASP.NET MVC / .NET 4.5", "Платежи, текущие счета, аутентификация; встраивает Deposit SPA")
+  ContainerDb(ibDb, "БД интернет-банка", "MS SQL", "Данные платежей и счетов")
+}
+
+System_Boundary(absb, "АБС") {
+  Container(absCore, "Ядро АБС", "Delphi-клиент + PL/SQL", "Учёт, открытие депозитов, договоры, раздел кредитного риска")
+  ContainerDb(absDb, "БД АБС", "Oracle", "Счета, депозиты, кредитный риск, договоры")
+}
+
+System(site, "Сайт", "PHP + React. Встраивает форму заявки")
+System(callCenter, "Система кол-центра", "React + Java Spring Boot + PostgreSQL")
+System_Ext(smsGw, "СМС-шлюз / телеком", "Доставка СМС")
+
+' --- Клиентские каналы ---
+Rel(client, ibMono, "Платежи, счета, вход", "HTTPS")
+Rel(client, spa, "Депозиты: смотрит ставки, подаёт заявку", "HTTPS")
+Rel(ibMono, spa, "Встраивает раздел депозитов", "")
+Rel(newClient, site, "Смотрит ставки, оставляет заявку", "HTTPS")
+Rel(site, spa, "Встраивает форму заявки", "")
+
+' --- Фронт → платформа ---
+Rel(spa, bff, "API депозитов", "HTTPS/JSON")
+Rel(bff, ratesSvc, "Витрина и персональные ставки", "REST")
+Rel(bff, appSvc, "Создание и статус заявки", "REST")
+Rel(bff, smsSvc, "Запрос кода подтверждения", "REST")
+
+' --- Данные и события ---
+Rel(appSvc, appDb, "Чтение/запись", "JDBC")
+Rel(ratesSvc, ratesDb, "Чтение/запись", "JDBC")
+Rel(appSvc, kafka, "Публикует события заявок", "")
+Rel(smsSvc, kafka, "Подписан на события → уведомления", "")
+Rel(smsSvc, smsGw, "Отправка СМС", "API")
+Rel(smsGw, client, "СМС", "SMS")
+
+' --- Сайт-заявки и кол-центр ---
+Rel(callCenter, kafka, "Подписан на заявки с сайта", "")
+Rel(ccManager, callCenter, "Обрабатывает заявки с сайта", "")
+
+' --- Бэк-офис ---
+Rel(staffDeposit, pConsole, "Заявки, ведение ставок депозитов", "HTTPS")
+Rel(staffCredit, pConsole, "Дает данные для вычисления ставок", "HTTPS")
+Rel(pConsole, appSvc, "Список и статусы заявок", "REST")
+Rel(pConsole, ratesSvc, "Ведение ставок", "REST")
+
+' --- Мост в АБС (человек) ---
+Rel(staffDeposit, absCore, "Вручную открывает депозит", "Delphi")
+Rel(staffCredit, absCore, "Анализирует кредитный риск", "Delphi")
+Rel(absCore, absDb, "Чтение/запись", "SQL*Net")
+Rel(ibMono, ibDb, "Чтение/запись", "ADO.NET")
+
+SHOW_LEGEND()
+@enduml

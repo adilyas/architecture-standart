@@ -1,0 +1,45 @@
+@startuml c4-context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Диаграмма контекста - доступ кол-центров к актуальным ставкам, банк «Стандарт»
+
+Person(newClient, "Новый клиент", "Человек без счета в банке")
+Person(client, "Действующий клиент", "Человек со счетом в банке")
+Person(ccManager, "Оператор кол-центра", "Обрабатывает заявки с сайта, консультирует клиента по актуальным ставкам")
+Person(partnerOp, "Оператор партнерского кол-центра", "Консультирует клиента по актуальным ставкам на пике нагрузки")
+Person(staffDeposit, "Менеджер бэк-офиса депозитов", "Открывает депозит в АБС, ведет ставки")
+Person(staffCredit, "Менеджер бэк-офиса кредитов", "Анализирует кредитный риск, дает данные для вычисления ставок")
+
+System(depositPlatform, "Депозитная платформа", "Java + Oracle. Единый сервис ставок, экспорт ставок на SFTP, прием заявок, СМС, шина событий, консоль бэк-офиса")
+
+System(internetBank, "Интернет-банк", "ASP.NET MVC / .NET 4.5 + MS SQL. Платежи и счета; встраивает витрину и форму депозита")
+System(site, "Сайт", "PHP + React. Маркетинг и форма заявки на депозит")
+System(callCenter, "Система кол-центра", "React + Java Spring Boot + PostgreSQL. CRM кол-центра")
+System(abs, "АБС", "Delphi + Oracle + PL/SQL. Ядро: учет, депозиты, кредитный риск, договоры")
+
+System_Ext(partnerCC, "Система партнерского кол-центра", "Внешняя система. API-вызовы к банку невозможны, принимает только файлы")
+System_Ext(smsGw, "СМС-шлюз / телеком-оператор", "Доставка СМС клиенту")
+
+Rel(newClient, site, "Смотрит ставки, подает заявку (ФИО + телефон)", "HTTPS")
+Rel(client, internetBank, "Смотрит персональные ставки, подает заявку", "HTTPS")
+
+Rel(site, depositPlatform, "Витрина ставок, регистрация заявки", "HTTPS/API")
+Rel(internetBank, depositPlatform, "Витрина ставок, заявка, СМС-подтверждение", "HTTPS/API")
+Rel(depositPlatform, callCenter, "Передает заявки с сайта", "событие/API")
+
+' --- Новое: ставки в кол-центры ---
+Rel(callCenter, depositPlatform, "Читает актуальные ставки", "API")
+Rel(partnerCC, depositPlatform, "Забирает файл со ставками", "SFTP")
+
+Rel(ccManager, callCenter, "Обрабатывает заявки, консультирует по ставкам")
+Rel(partnerOp, partnerCC, "Консультирует клиентов по ставкам")
+Rel(depositPlatform, smsGw, "Коды подтверждения и уведомления", "API")
+Rel(smsGw, client, "СМС", "SMS")
+
+Rel(staffDeposit, depositPlatform, "Видит заявки, ведет ставки", "HTTPS")
+Rel(staffDeposit, abs, "Вручную открывает депозит")
+Rel(staffCredit, depositPlatform, "Ведет данные для ставок", "HTTPS")
+Rel(staffCredit, abs, "Анализирует кредитный риск")
+
+SHOW_LEGEND()
+@enduml

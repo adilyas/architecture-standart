@@ -1,0 +1,38 @@
+@startuml c4-context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Диаграмма контекста - MVP открытия депозита, банк «Стандарт»
+
+Person(newClient, "Новый клиент", "Человек без счёта в банке")
+Person(client, "Действующий клиент", "Человек со счётом в банке")
+Person(ccManager, "Менеджер кол-центра", "Обрабатывает заявки с сайта")
+Person(staffDeposit, "Менеджер бэк-офиса депозитов", "Открывает депозит в АБС, ведёт ставки")
+Person(staffCredit, "Менеджер бэк-офиса кредитов", "Анализирует кредитный риск, дает данные для вычисления ставок")
+
+System(depositPlatform, "Депозитная платформа", "Java + Oracle. Новые сервисы: приём заявок, единый сервис ставок, СМС, шина событий, консоль для бэк-офиса")
+
+System(internetBank, "Интернет-банк", "ASP.NET MVC / .NET 4.5 + MS SQL. Платежи и счета; встраивает витрину и форму депозита")
+System(site, "Сайт", "PHP + React. Маркетинг и форма заявки на депозит")
+System(callCenter, "Система кол-центра", "React + Java Spring Boot + PostgreSQL. CRM кол-центра")
+System(abs, "АБС", "Delphi + Oracle + PL/SQL. Ядро: учёт, депозиты, кредитный риск, договоры")
+
+System_Ext(smsGw, "СМС-шлюз / телеком-оператор", "Доставка СМС клиенту")
+
+Rel(newClient, site, "Смотрит ставки, подаёт заявку (ФИО + телефон)", "HTTPS")
+Rel(client, internetBank, "Смотрит персональные ставки, подаёт заявку", "HTTPS")
+
+Rel(site, depositPlatform, "Витрина ставок, регистрация заявки", "HTTPS/API")
+Rel(internetBank, depositPlatform, "Витрина ставок, заявка, СМС-подтверждение", "HTTPS/API")
+Rel(depositPlatform, callCenter, "Передаёт заявки с сайта", "событие/API")
+
+Rel(ccManager, callCenter, "Обрабатывает заявки с сайта")
+Rel(depositPlatform, smsGw, "Коды подтверждения и уведомления", "API")
+Rel(smsGw, client, "СМС", "SMS")
+
+Rel(staffDeposit, depositPlatform, "Видит заявки, ведёт ставки", "HTTPS")
+Rel(staffDeposit, abs, "Вручную открывает депозит")
+Rel(staffCredit, depositPlatform, "Ведёт данные для ставок", "HTTPS")
+Rel(staffCredit, abs, "Анализирует кредитный риск")
+
+SHOW_LEGEND()
+@enduml
